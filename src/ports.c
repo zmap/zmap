@@ -20,6 +20,16 @@
 #include "../lib/pbm.h"
 #include "../lib/logger.h"
 
+static int parse_port(const char *portdef)
+{
+	char *end = NULL;
+	long port = strtol(portdef, &end, 10);
+	if (end == portdef || *end != '\0' || port < 0 || port > 0xFFFF) {
+		log_fatal("ports", "invalid target port specified: %s", portdef);
+	}
+	return (int)port;
+}
+
 static void add_port(struct port_conf *ports, int port)
 {
 	if (port < 0 || port > 0xFFFF) {
@@ -45,8 +55,8 @@ void parse_ports(char *portdef, struct port_conf *ports)
 		char *dash = strchr(next, '-');
 		if (dash) { // range
 			*dash = '\0';
-			int first = atoi(next);
-			int last = atoi(dash + 1);
+			int first = parse_port(next);
+			int last = parse_port(dash + 1);
 			if (last > 0xFFFF) {
 				log_fatal("ports",
 					  "invalid target port specified: %i",
@@ -62,7 +72,7 @@ void parse_ports(char *portdef, struct port_conf *ports)
 				add_port(ports, i);
 			}
 		} else {
-			add_port(ports, atoi(next));
+			add_port(ports, parse_port(next));
 		}
 		next = strtok(NULL, ",");
 	}
