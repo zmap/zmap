@@ -35,6 +35,14 @@ static void add_port(struct port_conf *ports, int port)
 	if (port < 0 || port > 0xFFFF) {
 		log_fatal("ports", "invalid target port specified: %i", port);
 	}
+	// ports[] has one slot per possible port value, and a definition like
+	// "1-65535,65535" names more ports than that.
+	if (ports->port_count >=
+	    sizeof(ports->ports) / sizeof(ports->ports[0])) {
+		log_fatal("ports",
+			  "too many target ports specified: at most %zu ports may be scanned",
+			  sizeof(ports->ports) / sizeof(ports->ports[0]));
+	}
 	ports->ports[ports->port_count] = port;
 	if (ports->port_bitmap) {
 		bm_set(ports->port_bitmap, port);
