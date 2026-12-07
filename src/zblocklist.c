@@ -221,8 +221,10 @@ int main(int argc, char **argv)
 				   strchr(line, '\t')),
 			      strchr(line, ' ')),
 			 strchr(line, '#'));
-		assert(n);
-		n[0] = 0;
+		// the final line of the input has no trailing delimiter to strip
+		if (n) {
+			n[0] = 0;
+		}
 		log_debug("zblocklist", "input value %s", line);
 		// parse into int
 		struct in_addr addr;
