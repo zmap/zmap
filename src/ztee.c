@@ -261,7 +261,7 @@ int main(int argc, char *argv[])
 			tconf.success_field = (size_t)success_idx;
 		}
 		int ip_idx = csv_find_index(header, ip_names, 2);
-		if (found_ip >= 0) {
+		if (ip_idx >= 0) {
 			found_ip = 1;
 			tconf.ip_field = (size_t)ip_idx;
 		}
@@ -419,6 +419,9 @@ int print_from_csv(char *line)
 	}
 	// Find the ip
 	char *ip = csv_get_index(line, tconf.ip_field);
+	if (ip == NULL) {
+		return 1;
+	}
 	int ret = fprintf(stdout, "%s\n", ip);
 	if (ferror(stdout)) {
 		log_fatal("ztee", "unable to write to stdout");
