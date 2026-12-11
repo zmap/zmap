@@ -82,8 +82,8 @@ int upnp_validate_packet(const struct ip *ip_hdr, uint32_t len,
 				      num_ports, should_validate_src_port, ports);
 }
 
-void upnp_process_packet(const u_char *packet, UNUSED uint32_t len,
-			 fieldset_t *fs, UNUSED uint32_t *validation,
+void upnp_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
+			 UNUSED uint32_t *validation,
 			 UNUSED struct timespec ts)
 {
 	struct ip *ip_hdr = (struct ip *)&packet[sizeof(struct ether_header)];
@@ -91,8 +91,22 @@ void upnp_process_packet(const u_char *packet, UNUSED uint32_t len,
 		struct udphdr *udp =
 		    (struct udphdr *)((char *)ip_hdr + ip_hdr->ip_hl * 4);
 
+		// The length field of the datagram is not a property of the
+		// capture, so it can describe more bytes than were captured,
+		// and a value below sizeof(struct udphdr) is not a valid SDU
+		// length at all. Bound the payload by the capture.
+		uint32_t overhead = sizeof(struct ether_header) +
+				    ip_hdr->ip_hl * 4 +
+				    sizeof(struct udphdr);
+		uint32_t avail = len > overhead ? len - overhead : 0;
+		uint16_t plen =
+		    avail > UINT16_MAX ? UINT16_MAX : (uint16_t)avail;
+		if (ntohs(udp->uh_ulen) >= sizeof(struct udphdr) &&
+		    ntohs(udp->uh_ulen) - sizeof(struct udphdr) < plen) {
+			plen = ntohs(udp->uh_ulen) - sizeof(struct udphdr);
+		}
+
 		char *payload = (char *)(&udp[1]);
-		uint16_t plen = ntohs(udp->uh_ulen) - 8;
 
 		char *s = xmalloc(plen + 1);
 		strncpy(s, payload, plen);
@@ -185,9 +199,7 @@ void upnp_process_packet(const u_char *packet, UNUSED uint32_t len,
 		fs_add_null(fs, "icmp_code");
 		fs_add_null(fs, "icmp_unreach_str");
 
-		fs_add_binary(fs, "data",
-			      (ntohs(udp->uh_ulen) - sizeof(struct udphdr)),
-			      (void *)&udp[1], 0);
+		fs_add_binary(fs, "data", plen, (void *)&udp[1], 0);
 
 		free(s);
 	} else if (ip_hdr->ip_p == IPPROTO_ICMP) {
