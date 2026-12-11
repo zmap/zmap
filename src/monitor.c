@@ -434,7 +434,7 @@ static void update_status_updates_file(export_status_t *exp, FILE *f)
 		"%" PRIu64 ",%.0f,%.0f,"
 		"%" PRIu64 ",%.0f,%.0f,"
 		"%" PRIu64 ",%.0f,%.0f,"
-		"%" PRIu64 ",,%.0f,%.0f\n",
+		"%" PRIu64 ",%.0f,%.0f\n",
 		timestamp, exp->time_past, exp->time_remaining,
 		exp->percent_complete, exp->hitrate, exp->send_threads,
 		exp->total_sent, exp->send_rate, exp->send_rate_avg,
