@@ -30,12 +30,27 @@ test_upnp: test_upnp.c $(UPNP_DEPS)
 	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
 	    -lunistring -lm -o test_upnp
 
-run: test_ja4ts test_ports test_upnp
+NTP_DEPS = $(SRCDIR)/probe_modules/module_ntp.c \
+	    $(SRCDIR)/probe_modules/module_ntp.h \
+	    $(SRCDIR)/probe_modules/packet.c $(SRCDIR)/probe_modules/packet.h \
+	    $(SRCDIR)/probe_modules/probe_modules.h $(SRCDIR)/fieldset.c \
+	    $(SRCDIR)/fieldset.h $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c \
+	    $(LIBDIR)/lockfd.c
+
+test_ntp: test_ntp.c $(NTP_DEPS)
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I$(SRCDIR) -I$(LIBDIR) \
+	    test_ntp.c $(SRCDIR)/probe_modules/module_ntp.c \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/probe_modules/packet.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_ntp
+
+run: test_ja4ts test_ports test_upnp test_ntp
 	./test_ja4ts
 	./test_ports
 	./test_upnp
+	./test_ntp
 
 clean:
-	rm -f test_ja4ts test_ports test_upnp
+	rm -f test_ja4ts test_ports test_upnp test_ntp
 
 .PHONY: run clean

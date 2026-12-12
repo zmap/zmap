@@ -46,8 +46,8 @@ int ntp_validate_packet(const struct ip *ip_hdr, uint32_t len, uint32_t *src_ip,
 				      num_ports, should_validate_src_port, ports);
 }
 
-void ntp_process_packet(const u_char *packet, UNUSED uint32_t len,
-			fieldset_t *fs, UNUSED uint32_t *validation,
+void ntp_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
+			UNUSED uint32_t *validation,
 			UNUSED struct timespec ts)
 {
 	struct ip *ip_hdr = (struct ip *)&packet[sizeof(struct ether_header)];
@@ -59,6 +59,16 @@ void ntp_process_packet(const u_char *packet, UNUSED uint32_t len,
 		struct udphdr *udp =
 		    (struct udphdr *)((char *)ip_hdr + ip_hdr->ip_hl * 4);
 		uint8_t *ptr = (uint8_t *)&udp[1];
+		// The length passed in is the number of bytes that were
+		// captured, which can be shorter than the datagram. Only the
+		// captured bytes hold header fields.
+		uint32_t ntp_offset = sizeof(struct ether_header) +
+				      ip_hdr->ip_hl * 4 +
+				      sizeof(struct udphdr);
+		struct ntphdr *ntp = NULL;
+		if (len >= ntp_offset + sizeof(struct ntphdr)) {
+			ntp = (struct ntphdr *)ptr;
+		}
 
 		fs_add_string(fs, "classification", (char *)"ntp", 0);
 		fs_add_bool(fs, "success", 1);
@@ -69,30 +79,30 @@ void ntp_process_packet(const u_char *packet, UNUSED uint32_t len,
 		fs_add_null(fs, "icmp_code");
 		fs_add_null(fs, "icmp_unreach_str");
 
-		if (len > 90) {
-			temp8 = *((uint8_t *)ptr);
+		if (ntp) {
+			temp8 = ntp->LI_VN_MODE;
 			fs_add_uint64(fs, "LI_VN_MODE", temp8);
-			temp8 = *((uint8_t *)ptr + 1);
+			temp8 = ntp->stratum;
 			fs_add_uint64(fs, "stratum", temp8);
-			temp8 = *((uint8_t *)ptr + 2);
+			temp8 = ntp->poll;
 			fs_add_uint64(fs, "poll", temp8);
-			temp8 = *((uint8_t *)ptr + 3);
+			temp8 = ntp->precision;
 			fs_add_uint64(fs, "precision", temp8);
 
-			temp32 = *((uint32_t *)ptr + 4);
+			temp32 = ntp->root_delay;
 			fs_add_uint64(fs, "root_delay", temp32);
-			temp32 = *((uint32_t *)ptr + 8);
+			temp32 = ntp->root_dispersion;
 			fs_add_uint64(fs, "root_dispersion", temp32);
-			temp32 = *((uint32_t *)ptr + 12);
+			temp32 = ntp->ref_ID;
 			fs_add_uint64(fs, "reference_clock_identifier", temp32);
 
-			temp64 = *((uint64_t *)ptr + 16);
+			temp64 = ntp->reference_timestamp;
 			fs_add_uint64(fs, "reference_timestamp", temp64);
-			temp64 = *((uint64_t *)ptr + 24);
+			temp64 = ntp->origin_timestamp;
 			fs_add_uint64(fs, "originate_timestamp", temp64);
-			temp64 = *((uint64_t *)ptr + 32);
+			temp64 = ntp->receive_timestamp;
 			fs_add_uint64(fs, "receive_timestamp", temp64);
-			temp64 = *((uint64_t *)ptr + 39);
+			temp64 = ntp->transmit_timestamp;
 			fs_add_uint64(fs, "transmit_timestamp", temp64);
 		} else {
 			fs_add_null(fs, "LI_VN_MODE");
