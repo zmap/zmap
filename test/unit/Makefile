@@ -53,14 +53,14 @@ test_icmp_echo_time: test_icmp_echo_time.c $(ICMP_ECHO_TIME_DEPS)
 	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
 	    -lunistring -lm -o test_icmp_echo_time
 
-run: test_ja4ts test_ports test_upnp test_icmp_echo_time
+run: test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
 	./test_ja4ts
 	./test_ports
 	./test_upnp
 	./test_icmp_echo_time
-  ./test_ntp
+	./test_ntp
 
 clean:
-	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test
+	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
 
 .PHONY: run clean
