@@ -30,12 +30,26 @@ test_upnp: test_upnp.c $(UPNP_DEPS)
 	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
 	    -lunistring -lm -o test_upnp
 
-run: test_ja4ts test_ports test_upnp
+ICMP_ECHO_TIME_DEPS = $(SRCDIR)/probe_modules/module_icmp_echo_time.c \
+	    $(SRCDIR)/probe_modules/packet.c $(SRCDIR)/probe_modules/packet.h \
+	    $(SRCDIR)/probe_modules/probe_modules.h $(SRCDIR)/fieldset.c \
+	    $(SRCDIR)/fieldset.h $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c \
+	    $(LIBDIR)/lockfd.c
+
+test_icmp_echo_time: test_icmp_echo_time.c $(ICMP_ECHO_TIME_DEPS)
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I$(SRCDIR) -I$(LIBDIR) \
+	    test_icmp_echo_time.c $(SRCDIR)/probe_modules/module_icmp_echo_time.c \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/probe_modules/packet.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_icmp_echo_time
+
+run: test_ja4ts test_ports test_upnp test_icmp_echo_time
 	./test_ja4ts
 	./test_ports
 	./test_upnp
+	./test_icmp_echo_time
 
 clean:
-	rm -f test_ja4ts test_ports test_upnp
+	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time
 
 .PHONY: run clean
