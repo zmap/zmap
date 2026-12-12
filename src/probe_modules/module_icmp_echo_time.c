@@ -146,7 +146,7 @@ static int icmp_validate_packet(const struct ip *ip_hdr, uint32_t len,
 			return 0;
 		}
 		struct icmp *icmp_inner =
-		    (struct icmp *)((char *)ip_inner + 4 * ip_hdr->ip_hl);
+		    (struct icmp *)((char *)ip_inner + 4 * ip_inner->ip_hl);
 		// Regenerate validation and icmp id based off inner payload
 		icmp_idnum = icmp_inner->icmp_id;
 		icmp_seqnum = icmp_inner->icmp_seq;
