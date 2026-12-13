@@ -18,7 +18,6 @@
 #include <linux/sockios.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
-#include <sys/socket.h>
 #include <netinet/in.h>
 #include <net/if.h>
 
