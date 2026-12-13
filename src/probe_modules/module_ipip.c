@@ -12,7 +12,6 @@
 #include "../../lib/xalloc.h"
 #include "../../lib/lockfd.h"
 #include "../../lib/logger.h"
-#include "../../lib/xalloc.h"
 
 #include "../state.h"
 #include "../validate.h"
