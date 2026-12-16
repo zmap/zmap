@@ -222,6 +222,110 @@ static void expect_echo_fields(void)
 	fs_free(fs);
 }
 
+/* Ethernet + IPv4 (`opts` bytes of options) + ICMP echo reply carrying
+ * `payload_len` bytes of echo data.  Returns the captured length. */
+static uint32_t build_echo_reply_opts(uint32_t payload_len, uint32_t opts)
+{
+	struct ether_header *eth = (struct ether_header *)frame;
+	u_char *ipbuf = frame + ETH_HDR_LEN;
+	struct icmp *icmp = (struct icmp *)(ipbuf + IP_HDR_LEN + opts);
+	uint32_t val[4];
+
+	memset(frame, 0, sizeof(frame));
+	eth->ether_type = htons(ETHERTYPE_IP);
+	put_ip(ipbuf, opts,
+	       (uint16_t)(IP_HDR_LEN + opts + ICMP_HDR_LEN + payload_len),
+	       TARGET, SCANNER, IPPROTO_ICMP);
+	validation_words(SCANNER, TARGET, 0, val);
+	icmp->icmp_type = ICMP_ECHOREPLY;
+	icmp->icmp_id = (uint16_t)(val[1] & 0xFFFF);
+	icmp->icmp_seq = (uint16_t)(val[2] & 0xFFFF);
+	if (payload_len >= 4) {
+		uint32_t sec = 0x5f5e1000;
+		memcpy((u_char *)icmp + ICMP_HDR_LEN, &sec, 4);
+	}
+	if (payload_len >= 8) {
+		uint32_t usec = 0x0000c350;
+		memcpy((u_char *)icmp + ICMP_HDR_LEN + 4, &usec, 4);
+	}
+	if (payload_len >= 12) {
+		memcpy((u_char *)icmp + ICMP_HDR_LEN + 8, &TARGET, 4);
+	}
+	return (uint32_t)(ETH_HDR_LEN + IP_HDR_LEN + opts + ICMP_HDR_LEN +
+			  payload_len);
+}
+
+/* icmp_echo_process_packet() read the 12 byte timestamp payload from the end
+ * of the ICMP header without ever looking at the captured length, so a reply
+ * that returns none of that data - which RFC 792 allows, the data is opaque -
+ * made the module read twelve bytes that were never captured.  The values it
+ * reported were those bytes, and the round trip time was computed from them.
+ */
+static void expect_payload_absent(const char *label, uint32_t payload_len,
+				  uint32_t opts)
+{
+	struct timespec ts = {.tv_sec = 0x5f5e1001, .tv_nsec = 500000};
+	uint32_t frame_len = build_echo_reply_opts(payload_len, opts);
+	uint32_t validation[4];
+	validation_words(SCANNER, TARGET, 0, validation);
+	fieldset_t *fs = fs_new_fieldset(NULL);
+	const char *derived[] = {"sent_timestamp_ts", "sent_timestamp_us",
+				 "rtt_us", "dst_raw"};
+
+	/* Anything past the capture is a byte the module must not look at; make
+	 * it distinct from zero so reading it is visible in the result. */
+	memset(frame + frame_len, 0x5a, 16);
+
+	module_icmp_echo_time.process_packet(frame, frame_len, fs, validation,
+					     ts);
+	int bad = 0;
+	for (size_t i = 0; i < sizeof(derived) / sizeof(derived[0]); i++) {
+		field_t *f = find_field(fs, derived[i]);
+		if (!f || f->type != FS_NULL) {
+			fprintf(stderr,
+				"FAIL %s: %s is not null for a %u byte"
+				" capture (reported %llu)\n",
+				label, derived[i], frame_len,
+				f ? (unsigned long long)f->value.num : 0ULL);
+			bad++;
+		}
+	}
+	if (bad) {
+		failures++;
+	} else {
+		fprintf(stdout, "PASS %s\n", label);
+	}
+	fs_free(fs);
+}
+
+/* Same frame with the payload present: the reporting path must be unchanged. */
+static void expect_payload_opts(void)
+{
+	struct timespec ts = {.tv_sec = 0x5f5e1001, .tv_nsec = 500000};
+	uint32_t frame_len = build_echo_reply_opts(12, 4);
+	uint32_t validation[4];
+	validation_words(SCANNER, TARGET, 0, validation);
+	fieldset_t *fs = fs_new_fieldset(NULL);
+
+	module_icmp_echo_time.process_packet(frame, frame_len, fs, validation,
+					     ts);
+	field_t *rtt = find_field(fs, "rtt_us");
+	field_t *dst = find_field(fs, "dst_raw");
+	if (!rtt || rtt->type != FS_UINT64 || rtt->value.num != 950500) {
+		fprintf(stderr,
+			"FAIL echo reply with 4 bytes of ip options: rtt_us is not 950500\n");
+		failures++;
+	} else if (!dst || dst->type != FS_UINT64 || dst->value.num != TARGET) {
+		fprintf(stderr,
+			"FAIL echo reply with 4 bytes of ip options: dst_raw is not the probed address\n");
+		failures++;
+	} else {
+		fprintf(stdout,
+			"PASS echo reply with 4 bytes of ip options fields\n");
+	}
+	fs_free(fs);
+}
+
 int main(void)
 {
 	/* A plain reply and a plain unreachable, for control. */
@@ -239,6 +343,15 @@ int main(void)
 	expect_valid("unreach quoting a header with 8 bytes of ip options",
 		     build_unreach(0, 8), 1);
 	expect_echo_fields();
+	/* An echo reply that returns less than the 12 bytes of timestamp data
+	 * the probe carried. */
+	expect_payload_absent("echo reply without echo data", 0, 0);
+	expect_payload_absent("echo reply with 4 bytes of echo data", 4, 0);
+	expect_payload_absent("echo reply with 8 bytes of echo data", 8, 0);
+	expect_payload_absent("echo reply with 11 bytes of echo data", 11, 0);
+	expect_payload_absent("echo reply without echo data and with ip options",
+			      0, 4);
+	expect_payload_opts();
 
 	if (failures) {
 		fprintf(stderr, "%d failure(s)\n", failures);

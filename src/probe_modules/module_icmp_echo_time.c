@@ -165,7 +165,7 @@ static int icmp_validate_packet(const struct ip *ip_hdr, uint32_t len,
 	return 1;
 }
 
-static void icmp_echo_process_packet(const u_char *packet, UNUSED uint32_t len,
+static void icmp_echo_process_packet(const u_char *packet, uint32_t len,
 				     fieldset_t *fs,
 				     UNUSED uint32_t *validation,
 				     UNUSED struct timespec ts)
@@ -178,22 +178,37 @@ static void icmp_echo_process_packet(const u_char *packet, UNUSED uint32_t len,
 	fs_add_uint64(fs, "icmp_id", ntohs(icmp_hdr->icmp_id));
 	fs_add_uint64(fs, "seq", ntohs(icmp_hdr->icmp_seq));
 
-	struct icmp_payload_for_rtt *payload =
-	    (struct icmp_payload_for_rtt *)(((char *)icmp_hdr) + 8);
+	// len is the number of bytes that were captured, and an echo reply is
+	// free to return less data than it was sent. The timestamp payload is
+	// data, not a header field, so it is only there when the capture
+	// reaches it.
+	uint32_t hdrlen = sizeof(struct ether_header) + 4 * ip_hdr->ip_hl +
+			  ICMP_MINLEN;
 
-	uint64_t sent_timestamp_ts = (uint64_t)payload->sent_tv_sec;
-	uint64_t sent_timestamp_us = (uint64_t)payload->sent_tv_usec;
 	uint64_t recv_timestamp_ts = (uint64_t)ts.tv_sec;
 	uint64_t recv_timestamp_us = (uint64_t)ts.tv_nsec / 1000;
-	uint64_t rtt_us = (recv_timestamp_ts * 1000000 + recv_timestamp_us) -
-			  (sent_timestamp_ts * 1000000 + sent_timestamp_us);
-
-	fs_add_uint64(fs, "sent_timestamp_ts", sent_timestamp_ts);
-	fs_add_uint64(fs, "sent_timestamp_us", sent_timestamp_us);
 	fs_add_uint64(fs, "recv_timestamp_ts", recv_timestamp_ts);
 	fs_add_uint64(fs, "recv_timestamp_us", recv_timestamp_us);
-	fs_add_uint64(fs, "rtt_us", rtt_us);
-	fs_add_uint64(fs, "dst_raw", (uint64_t)payload->dst);
+
+	if (len >= hdrlen + sizeof(struct icmp_payload_for_rtt)) {
+		struct icmp_payload_for_rtt *payload =
+		    (struct icmp_payload_for_rtt *)(((char *)icmp_hdr) + 8);
+		uint64_t sent_timestamp_ts = (uint64_t)payload->sent_tv_sec;
+		uint64_t sent_timestamp_us = (uint64_t)payload->sent_tv_usec;
+		uint64_t rtt_us =
+		    (recv_timestamp_ts * 1000000 + recv_timestamp_us) -
+		    (sent_timestamp_ts * 1000000 + sent_timestamp_us);
+
+		fs_add_uint64(fs, "sent_timestamp_ts", sent_timestamp_ts);
+		fs_add_uint64(fs, "sent_timestamp_us", sent_timestamp_us);
+		fs_add_uint64(fs, "rtt_us", rtt_us);
+		fs_add_uint64(fs, "dst_raw", (uint64_t)payload->dst);
+	} else {
+		fs_add_null(fs, "sent_timestamp_ts");
+		fs_add_null(fs, "sent_timestamp_us");
+		fs_add_null(fs, "rtt_us");
+		fs_add_null(fs, "dst_raw");
+	}
 
 	switch (icmp_hdr->icmp_type) {
 	case ICMP_ECHOREPLY:
