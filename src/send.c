@@ -71,6 +71,15 @@ iterator_t *send_init(void)
 		    "send",
 		    "must specify rate or bandwidth, or neither, not both.");
 	}
+	// Probe initialization determines the packet size used for bandwidth conversion.
+	assert(zconf.probe_module);
+	if (zconf.probe_module->global_initialize) {
+		if (zconf.probe_module->global_initialize(&zconf)) {
+			log_fatal(
+			    "send",
+			    "global initialization for probe module failed.");
+		}
+	}
 	// Convert specified bandwidth to packet rate. This is an estimate using the
 	// max packet size a probe module will generate.
 	if (zconf.bandwidth > 0) {
@@ -181,15 +190,6 @@ iterator_t *send_init(void)
 	log_debug("send", "will send from %u address%s on %hu source ports",
 		  zconf.number_source_ips,
 		  ((zconf.number_source_ips == 1) ? "" : "es"), num_src_ports);
-	// global initialization for send module
-	assert(zconf.probe_module);
-	if (zconf.probe_module->global_initialize) {
-		if (zconf.probe_module->global_initialize(&zconf)) {
-			log_fatal(
-				"send",
-				"global initialization for probe module failed.");
-		}
-	}
 	// initialize random validation key
 	validate_init();
 	// setup signal handlers for changing scan speed
