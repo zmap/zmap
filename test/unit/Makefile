@@ -17,11 +17,50 @@ test_ports: test_ports.c $(PORTS_DEPS)
 	    $(SRCDIR)/ports.c $(LIBDIR)/logger.c $(LIBDIR)/xalloc.c \
 	    $(LIBDIR)/pbm.c $(LIBDIR)/lockfd.c -lm -pthread -o test_ports
 
-run: test_ja4ts test_ports
+UPNP_DEPS = $(SRCDIR)/probe_modules/module_upnp.c \
+	    $(SRCDIR)/probe_modules/packet.c $(SRCDIR)/probe_modules/packet.h \
+	    $(SRCDIR)/probe_modules/probe_modules.h $(SRCDIR)/fieldset.c \
+	    $(SRCDIR)/fieldset.h $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c \
+	    $(LIBDIR)/lockfd.c
+
+test_upnp: test_upnp.c $(UPNP_DEPS)
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I$(SRCDIR) -I$(LIBDIR) \
+	    test_upnp.c $(SRCDIR)/probe_modules/module_upnp.c \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/probe_modules/packet.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_upnp
+
+NTP_DEPS = $(SRCDIR)/probe_modules/module_ntp.c \
+	    $(SRCDIR)/probe_modules/module_ntp.h \
+      
+ICMP_ECHO_TIME_DEPS = $(SRCDIR)/probe_modules/module_icmp_echo_time.c \
+	    $(SRCDIR)/probe_modules/packet.c $(SRCDIR)/probe_modules/packet.h \
+	    $(SRCDIR)/probe_modules/probe_modules.h $(SRCDIR)/fieldset.c \
+	    $(SRCDIR)/fieldset.h $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c \
+	    $(LIBDIR)/lockfd.c
+
+test_ntp: test_ntp.c $(NTP_DEPS)
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I$(SRCDIR) -I$(LIBDIR) \
+	    test_ntp.c $(SRCDIR)/probe_modules/module_ntp.c \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/probe_modules/packet.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_ntp
+      
+test_icmp_echo_time: test_icmp_echo_time.c $(ICMP_ECHO_TIME_DEPS)
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I$(SRCDIR) -I$(LIBDIR) \
+	    test_icmp_echo_time.c $(SRCDIR)/probe_modules/module_icmp_echo_time.c \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/probe_modules/packet.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_icmp_echo_time
+
+run: test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
 	./test_ja4ts
 	./test_ports
+	./test_upnp
+	./test_icmp_echo_time
+	./test_ntp
 
 clean:
-	rm -f test_ja4ts test_ports
+	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
 
 .PHONY: run clean
