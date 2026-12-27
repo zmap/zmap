@@ -54,3 +54,24 @@ def test_success_only_rejects_csv_without_success_column(tmp_path, csv_input):
     result = run_ztee(tmp_path, csv_input, "--success-only")
     assert result.returncode != 0
     assert "Could not find success field" in result.stderr
+
+
+def test_ip_field_matches_the_full_column_name(tmp_path):
+    """A column such as ipid must not satisfy the saddr/ip lookup."""
+    result = run_ztee(tmp_path, "ipid,success\n1234,1\n")
+    assert result.returncode != 0
+    assert "Unable to find IP/SADDR field" in result.stderr
+    assert result.stdout == ""
+
+
+def test_exact_ip_column_is_preferred_over_prefix(tmp_path):
+    result = run_ztee(tmp_path, "ipid,saddr,success\n1234,1.2.3.4,1\n")
+    assert result.returncode == 0
+    assert result.stdout.splitlines() == ["1.2.3.4"]
+
+
+def test_success_field_matches_the_full_column_name(tmp_path):
+    result = run_ztee(tmp_path, "successful,saddr\n0,1.2.3.4\n", "--success-only")
+    assert result.returncode != 0
+    assert "Could not find success field" in result.stderr
+    assert result.stdout == ""

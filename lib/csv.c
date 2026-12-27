@@ -21,8 +21,10 @@ int csv_find_index(char *header, const char **names, size_t names_len)
 	char *split = header;
 	for (int idx = 0; split != NULL; ++idx) {
 		char *front = (idx == 0) ? split : split + 1;
+		size_t len = strcspn(front, ",\r\n");
 		for (size_t i = 0; i < names_len; ++i) {
-			if (strncmp(front, names[i], strlen(names[i])) == 0) {
+			if (strlen(names[i]) == len &&
+			    strncmp(front, names[i], len) == 0) {
 				return idx;
 			}
 		}
