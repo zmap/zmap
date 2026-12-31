@@ -50,7 +50,7 @@ struct zit_conf {
 	uint16_t total_shards;
 	uint64_t seed;
 	aesrand_t *aes;
-	uint32_t max_hosts;
+	uint64_t max_hosts;
 };
 
 #define SET_BOOL(DST, ARG)              \
@@ -128,10 +128,6 @@ int main(int argc, char **argv)
 	}
 	conf.destination_cidrs = args.inputs;
 	conf.destination_cidrs_len = args.inputs_num;
-	// max targets
-	if (args.max_targets_given) {
-		conf.max_hosts = parse_max_targets(args.max_targets_arg, zconf.ports->port_count);
-	}
 
 	// sanity check blocklist file
 	if (conf.blocklist_filename) {
@@ -217,6 +213,10 @@ int main(int argc, char **argv)
 	} else {
 		zconf.ports->port_count = 1;
 	}
+	// max targets
+	if (args.max_targets_given) {
+		conf.max_hosts = parse_max_targets(args.max_targets_arg, zconf.ports->port_count);
+	}
 
 	uint64_t num_addrs = blocklist_count_allowed();
 	if (zconf.list_of_ips_filename) {
@@ -229,7 +229,7 @@ int main(int argc, char **argv)
 	shard_t *shard = get_shard(it, 0);
 
 	target_t current = shard_get_cur_target(shard);
-	for (uint32_t count = 0; current.ip; ++count) {
+	for (uint64_t count = 0; current.ip; ++count) {
 		if (conf.max_hosts && count >= conf.max_hosts) {
 			break;
 		}
