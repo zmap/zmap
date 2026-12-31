@@ -23,3 +23,10 @@ def test_max_targets_multi_port():
     result = run_ziterate("--max-targets=5", "-p", "80,443")
     assert result.returncode == 0, result.stderr
     assert len(set(result.stdout.splitlines())) == 5
+
+
+def test_max_targets_exceeds_32_bits():
+    """A cap over 2^32 isn't truncated: 2^32 + 5 must not act as a cap of 5."""
+    result = run_ziterate("--max-targets=4294967301", "-p", "80,443")
+    assert result.returncode == 0, result.stderr
+    assert len(set(result.stdout.splitlines())) == 512
