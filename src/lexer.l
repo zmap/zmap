@@ -10,6 +10,7 @@
 #pragma GCC diagnostic ignored "-Wredundant-decls"
 #pragma GCC diagnostic ignored "-Wmissing-noreturn"
 
+#include <stdint.h>
 #include <string.h>
 #include "parser.h"
 

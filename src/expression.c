@@ -100,7 +100,7 @@ node_t *make_string_node(char *literal)
 	return node;
 }
 
-node_t *make_int_node(int literal)
+node_t *make_int_node(uint64_t literal)
 {
 	node_t *node = alloc_node();
 	node->type = INT;
