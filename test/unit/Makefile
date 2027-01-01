@@ -53,14 +53,30 @@ test_icmp_echo_time: test_icmp_echo_time.c $(ICMP_ECHO_TIME_DEPS)
 	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
 	    -lunistring -lm -o test_icmp_echo_time
 
-run: test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
+FILTER_DEPS = $(SRCDIR)/filter.c $(SRCDIR)/filter.h $(SRCDIR)/parser.y \
+	    $(SRCDIR)/lexer.l $(SRCDIR)/expression.c $(SRCDIR)/expression.h \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/fieldset.h $(LIBDIR)/xalloc.c \
+	    $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c
+
+test_filter: test_filter.c $(FILTER_DEPS)
+	byacc -d -o parser.c $(SRCDIR)/parser.y
+	flex -o lexer.c --header-file=lexer.h $(SRCDIR)/lexer.l
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I. -I$(SRCDIR) -I$(LIBDIR) \
+	    test_filter.c parser.c lexer.c $(SRCDIR)/filter.c \
+	    $(SRCDIR)/expression.c $(SRCDIR)/fieldset.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_filter
+
+run: test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp test_filter
 	./test_ja4ts
 	./test_ports
 	./test_upnp
 	./test_icmp_echo_time
 	./test_ntp
+	./test_filter
 
 clean:
-	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
+	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp \
+	    test_filter parser.c parser.h lexer.c lexer.h
 
 .PHONY: run clean

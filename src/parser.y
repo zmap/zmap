@@ -1,4 +1,5 @@
 %{
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include "expression.h"
@@ -20,7 +21,7 @@ extern node_t *zfilter;
 %}
 
 %union {
-	int int_literal;
+	uint64_t int_literal;
 	char *string_literal;
 	struct node_st *expr; 
 }

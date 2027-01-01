@@ -55,7 +55,7 @@ node_t *make_field_node(char *fieldname);
 
 node_t *make_string_node(char *literal);
 
-node_t *make_int_node(int literal);
+node_t *make_int_node(uint64_t literal);
 
 int evaluate_expression(node_t *root, fieldset_t *fields);
 
