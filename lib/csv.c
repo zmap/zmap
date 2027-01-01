@@ -35,20 +35,13 @@ int csv_find_index(char *header, const char **names, size_t names_len)
 
 char *csv_get_index(char *row, size_t idx)
 {
-	char *split = row;
+	char *start = row;
 	for (size_t i = 0; i < idx; ++i) {
-		split = strchr(split + 1, ',');
-		if (split == NULL) {
+		start = strchr(start, ',');
+		if (start == NULL) {
 			return NULL;
 		}
+		start++;
 	}
-	char *entry;
-	char *start = (idx == 0) ? split : split + 1;
-	char *end = strchr(start, ',');
-	if (end != NULL) {
-		entry = strndup(start, end - start);
-	} else {
-		entry = strdup(start);
-	}
-	return entry;
+	return strndup(start, strcspn(start, ",\r\n"));
 }

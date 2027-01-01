@@ -75,3 +75,27 @@ def test_success_field_matches_the_full_column_name(tmp_path):
     assert result.returncode != 0
     assert "Could not find success field" in result.stderr
     assert result.stdout == ""
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_ip_in_last_column(tmp_path, newline):
+    """The line ending is not part of the last field."""
+    rows = ["success,saddr", "1,1.2.3.4", "1,5.6.7.8", ""]
+    result = run_ztee(tmp_path, newline.join(rows))
+    assert result.returncode == 0
+    assert result.stdout == "1.2.3.4\n5.6.7.8\n"
+
+
+def test_success_in_last_column(tmp_path):
+    result = run_ztee(
+        tmp_path, "saddr,success\n1.2.3.4,true\n5.6.7.8,false\n", "--success-only"
+    )
+    assert result.returncode == 0
+    assert result.stdout == "1.2.3.4\n"
+
+
+def test_empty_first_column(tmp_path):
+    """An empty first field still counts as a column."""
+    result = run_ztee(tmp_path, "ttl,saddr,success\n,1.2.3.4,1\n")
+    assert result.returncode == 0
+    assert result.stdout == "1.2.3.4\n"
