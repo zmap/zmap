@@ -89,8 +89,8 @@ struct zbl_conf {
 int main(int argc, char **argv)
 {
 	struct zbl_conf conf;
-	conf.verbosity = 3;
 	memset(&conf, 0, sizeof(struct zbl_conf));
+	conf.verbosity = 3;
 	int no_dupchk_pres = 0;
 	conf.ignore_blocklist_errors = 0;
 	conf.ignore_input_errors = 0;

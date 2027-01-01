@@ -26,3 +26,10 @@ def test_final_line_with_trailing_newline(tmp_path):
     result = run_zblocklist(tmp_path, "1.2.3.4\n5.6.7.8\n")
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["1.2.3.4", "5.6.7.8"]
+
+
+def test_invalid_input_is_logged_by_default(tmp_path):
+    """The default verbosity of 3 includes warnings."""
+    result = run_zblocklist(tmp_path, "not-an-ip\n1.2.3.4\n")
+    assert result.returncode == 0, result.stderr
+    assert "invalid input address: not-an-ip" in result.stderr
