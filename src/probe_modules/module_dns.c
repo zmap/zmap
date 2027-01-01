@@ -872,16 +872,20 @@ int dns_validate_packet(const struct ip *ip_hdr, uint32_t len, uint32_t *src_ip,
 		}
 		// verify our packet length
 		uint16_t udp_len = ntohs(udp->uh_ulen);
+		if ((size_t)udp_len < sizeof(struct udphdr)) {
+			return PACKET_INVALID;
+		}
+		if ((uint32_t)4 * ip_hdr->ip_hl + udp_len > len) {
+			return PACKET_INVALID;
+		}
+		uint16_t dns_len = udp_len - sizeof(struct udphdr);
 		int match = 0;
 		for (int i = 0; i < num_questions; i++) {
-			if (udp_len >= dns_packet_lens[i]) {
+			if (dns_len >= dns_packet_lens[i]) {
 				match += 1;
 			}
 		}
 		if (match == 0) {
-			return PACKET_INVALID;
-		}
-		if (len < udp_len) {
 			return PACKET_INVALID;
 		}
 	}
@@ -921,14 +925,24 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 {
 	struct ip *ip_hdr = (struct ip *)&packet[sizeof(struct ether_header)];
 	if (ip_hdr->ip_p == IPPROTO_UDP) {
-		struct udphdr *udp_hdr = get_udp_header(ip_hdr, len);
+		assert(len >= sizeof(struct ether_header));
+		uint32_t ip_len = len - sizeof(struct ether_header);
+		struct udphdr *udp_hdr = get_udp_header(ip_hdr, ip_len);
 		assert(udp_hdr);
 		uint16_t udp_len = ntohs(udp_hdr->uh_ulen);
+		uint32_t captured_udp_len = ip_len - (uint32_t)4 * ip_hdr->ip_hl;
+		uint32_t bounded_udp_len =
+		    (uint32_t)udp_len < captured_udp_len ? (uint32_t)udp_len
+							 : captured_udp_len;
+		uint16_t dns_len =
+		    bounded_udp_len >= sizeof(struct udphdr)
+			? (uint16_t)(bounded_udp_len - sizeof(struct udphdr))
+			: 0;
 
 		int match = 0;
 		bool is_valid = false;
 		for (int i = 0; i < num_questions; i++) {
-			if (udp_len < dns_packet_lens[i]) {
+			if (dns_len < dns_packet_lens[i]) {
 				continue;
 			}
 			match += 1;
@@ -946,7 +960,8 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 							  sizeof(dns_header) +
 							  qname_lens[i]);
 				// Verify our qname
-				if (strcmp(qnames[i], qname_p) == 0) {
+				if (strncmp(qnames[i], qname_p,
+					    qname_lens[i]) == 0) {
 					// Verify the qtype and qclass.
 					if (tail_p->qtype == htons(qtypes[i]) &&
 					    tail_p->qclass == htons(0x01)) {
@@ -1004,15 +1019,14 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 				      ntohs(dns_hdr->arcount));
 			// And now for the complicated part. Hierarchical data.
 			char *data = ((char *)dns_hdr) + sizeof(dns_header);
-			uint16_t data_len =
-			    udp_len - sizeof(udp_hdr) - sizeof(dns_header);
+			uint16_t data_len = dns_len - sizeof(dns_header);
 			bool err = false;
 			// Questions
 			fieldset_t *list = fs_new_repeated_fieldset();
 			for (int i = 0; i < ntohs(dns_hdr->qdcount) && !err;
 			     i++) {
 				err = process_response_question(
-				    &data, &data_len, (char *)dns_hdr, udp_len,
+				    &data, &data_len, (char *)dns_hdr, dns_len,
 				    list);
 			}
 			fs_add_repeated(fs, "dns_questions", list);
@@ -1022,7 +1036,7 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 			     i++) {
 				err = process_response_answer(&data, &data_len,
 							      (char *)dns_hdr,
-							      udp_len, list);
+							      dns_len, list);
 			}
 			fs_add_repeated(fs, "dns_answers", list);
 			// Authorities
@@ -1031,7 +1045,7 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 			     i++) {
 				err = process_response_answer(&data, &data_len,
 							      (char *)dns_hdr,
-							      udp_len, list);
+							      dns_len, list);
 			}
 			fs_add_repeated(fs, "dns_authorities", list);
 			// Additionals
@@ -1040,7 +1054,7 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 			     i++) {
 				err = process_response_answer(&data, &data_len,
 							      (char *)dns_hdr,
-							      udp_len, list);
+							      dns_len, list);
 			}
 			fs_add_repeated(fs, "dns_additionals", list);
 			// Do we have unconsumed data?
@@ -1052,8 +1066,7 @@ void dns_process_packet(const u_char *packet, uint32_t len, fieldset_t *fs,
 			fs_add_uint64(fs, "dns_unconsumed_bytes", data_len);
 		}
 		// Now the raw stuff.
-		fs_add_binary(fs, "raw_data", (udp_len - sizeof(struct udphdr)),
-			      (void *)&udp_hdr[1], 0);
+		fs_add_binary(fs, "raw_data", dns_len, (void *)&udp_hdr[1], 0);
 	} else if (ip_hdr->ip_p == IPPROTO_ICMP) {
 		fs_add_null(fs, "sport");
 		fs_add_null(fs, "dport");

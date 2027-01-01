@@ -53,14 +53,29 @@ test_icmp_echo_time: test_icmp_echo_time.c $(ICMP_ECHO_TIME_DEPS)
 	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
 	    -lunistring -lm -o test_icmp_echo_time
 
-run: test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
+DNS_DEPS = $(SRCDIR)/probe_modules/module_dns.c \
+	   $(SRCDIR)/probe_modules/module_dns.h \
+	   $(SRCDIR)/probe_modules/packet.c $(SRCDIR)/probe_modules/packet.h \
+	   $(SRCDIR)/probe_modules/probe_modules.h $(SRCDIR)/fieldset.c \
+	   $(SRCDIR)/fieldset.h $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c \
+	   $(LIBDIR)/lockfd.c
+
+test_dns: test_dns.c $(DNS_DEPS)
+	$(CC) $(CFLAGS) -std=gnu11 -D_DEFAULT_SOURCE -I$(SRCDIR) -I$(LIBDIR) \
+	    test_dns.c $(SRCDIR)/probe_modules/module_dns.c \
+	    $(SRCDIR)/fieldset.c $(SRCDIR)/probe_modules/packet.c \
+	    $(LIBDIR)/xalloc.c $(LIBDIR)/logger.c $(LIBDIR)/lockfd.c \
+	    -lunistring -lm -o test_dns
+
+run: test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp test_dns
 	./test_ja4ts
 	./test_ports
 	./test_upnp
 	./test_icmp_echo_time
 	./test_ntp
+	./test_dns
 
 clean:
-	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp
+	rm -f test_ja4ts test_ports test_upnp test_icmp_echo_time test_ntp test_dns
 
 .PHONY: run clean
