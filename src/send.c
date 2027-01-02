@@ -477,6 +477,7 @@ int send_run(sock_t st, shard_t *s)
 					  current_ip)) {
 				current = shard_get_next_target(s);
 				current_ip = current.ip;
+				current_port = current.port;
 				if (current.status == ZMAP_SHARD_DONE) {
 					log_debug(
 					    "send",
