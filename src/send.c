@@ -124,7 +124,8 @@ iterator_t *send_init(void)
 	if (zconf.rate > 0 && zconf.bandwidth <= 0) {
 		log_debug("send", "rate set to %d pkt/s", zconf.rate);
 	}
-	if (zconf.rate < 2 * zconf.senders * zconf.batch) {
+	// a rate of 0 means no rate limit, so it isn't a low rate
+	if (zconf.rate > 0 && zconf.rate < 2 * zconf.senders * zconf.batch) {
 		// we won't be able to send in a smooth manner at this rate, packets will be bunched up in bursts
 		log_info("send", "desired rate of %d pps is low relative to number of senders (%u) and batch size (%u) and would result in bursty transmission. "
 				   "Using 1 sending thread and a packet batch size of 1 to smooth sending rates. "
